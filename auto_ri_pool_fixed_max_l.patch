@@ -1,5 +1,5 @@
 diff --git a/src/auto_ri_basis_optimization.F b/src/auto_ri_basis_optimization.F
-index c64b15466..f4004a974 100644
+index c64b15466..56dfc095d 100644
 --- a/src/auto_ri_basis_optimization.F
 +++ b/src/auto_ri_basis_optimization.F
 @@ -161,8 +161,8 @@ CONTAINS
@@ -17,8 +17,8 @@ index c64b15466..f4004a974 100644
           ri_aux_given(ikind) = ASSOCIATED(pool_basis(ikind)%gto_basis_set)
        END DO
        n_RI_requested = NINT(auto_ri%ri_ao_ratio*REAL(n_AO, dp))
-+      ! AUTO_RI%REFERENCE_POOL_LMAX -1: the largest angular momentum of libint in this build
-+      lmax_ref_pool = auto_ri%lmax_reference_pool
++      ! AUTO_RI%LMAX -1: the largest angular momentum of libint in this build
++      lmax_ref_pool = auto_ri%lmax
 +      IF (lmax_ref_pool < 0) lmax_ref_pool = libint_max_am
  
        pool_level = dft_control%auto_basis_ri_aux
@@ -72,8 +72,8 @@ index c64b15466..f4004a974 100644
        CALL get_gto_basis_set(ri_aux_basis, name=bsname, nset=nset, lmin=lmin, lmax=lmax, npgf=npgf, &
                               zet=zet)
 +      IF (MIN(MAXVAL(lmax), lmax_ref_pool) > libint_max_am) THEN
-+         CALL cp_abort(__LOCATION__, "AUTO_RI%REFERENCE_POOL_LMAX is larger than the largest "// &
-+                       "angular momentum of libint in this build; choose a smaller value.")
++         CALL cp_abort(__LOCATION__, "AUTO_RI%LMAX is larger than the largest l of libint in this "// &
++                       "build; choose a smaller value.")
 +      END IF
  
        ALLOCATE (npgf_dense(nset))
@@ -103,7 +103,7 @@ index c64b15466..f4004a974 100644
           END DO
        END DO
 diff --git a/src/auto_ri_types.F b/src/auto_ri_types.F
-index 437b5bbbe..8223e2082 100644
+index 437b5bbbe..7c8d9472d 100644
 --- a/src/auto_ri_types.F
 +++ b/src/auto_ri_types.F
 @@ -42,6 +42,8 @@ MODULE auto_ri_types
@@ -111,7 +111,7 @@ index 437b5bbbe..8223e2082 100644
        LOGICAL                         :: enabled = .FALSE.
        REAL(KIND=dp)                   :: ri_ao_ratio = -1.0_dp
 +      ! Largest angular momentum of the reference RI pool; -1: the largest one of libint
-+      INTEGER                         :: lmax_reference_pool = 5
++      INTEGER                         :: lmax = 5
        ! An RT-BSE follows: optimize also for products of two empty orbitals, Eq. (4a)
        LOGICAL                         :: include_empty_empty_products = .FALSE.
        ! Added to the diagonal of the reference RI metric; zero for RI-RS with k-points
@@ -119,7 +119,7 @@ index 437b5bbbe..8223e2082 100644
        END IF
  
        CALL section_vals_val_get(auto_ri_sec, "RI_AO_RATIO", r_val=auto_ri%ri_ao_ratio)
-+      CALL section_vals_val_get(auto_ri_sec, "REFERENCE_POOL_LMAX", i_val=auto_ri%lmax_reference_pool)
++      CALL section_vals_val_get(auto_ri_sec, "LMAX", i_val=auto_ri%lmax)
        CALL section_vals_val_get(auto_ri_sec, "OCC_EMPTY_FRONTIER_ORBITAL_WINDOW", &
                                  r_val=auto_ri%energy_window_below_homo)
        auto_ri%energy_window_above_lumo = auto_ri%energy_window_below_homo
@@ -127,12 +127,12 @@ index 437b5bbbe..8223e2082 100644
        auto_ri%fit_all_occ_occ_pairs = fit_all_occ_occ_pairs
  
        IF (.NOT. (auto_ri%ri_ao_ratio > 0.0_dp)) CPABORT("AUTO_RI%RI_AO_RATIO must be positive")
-+      IF (auto_ri%lmax_reference_pool < -1) CPABORT("AUTO_RI%REFERENCE_POOL_LMAX must be -1 or larger")
++      IF (auto_ri%lmax < -1) CPABORT("AUTO_RI%LMAX must be -1 or at least 0.")
        IF (.NOT. (auto_ri%energy_window_below_homo >= 0.0_dp)) THEN
           CPABORT("AUTO_RI%OCC_EMPTY_FRONTIER_ORBITAL_WINDOW must be nonnegative")
        END IF
 diff --git a/src/input_cp2k_ri_rs.F b/src/input_cp2k_ri_rs.F
-index c236d8b59..c64a2e0bd 100644
+index c236d8b59..45f38a00a 100644
 --- a/src/input_cp2k_ri_rs.F
 +++ b/src/input_cp2k_ri_rs.F
 @@ -218,7 +218,7 @@ CONTAINS
@@ -144,20 +144,16 @@ index c236d8b59..c64a2e0bd 100644
        NULLIFY (keyword)
        CALL keyword_create(keyword, __LOCATION__, name="RI_AO_RATIO", &
                            description="Ratio between the numbers of optimized RI and AO basis "// &
-@@ -249,6 +249,19 @@ CONTAINS
+@@ -249,6 +249,15 @@ CONTAINS
        CALL section_add_keyword(section, keyword)
        CALL keyword_release(keyword)
  
-+      CALL keyword_create(keyword, __LOCATION__, name="REFERENCE_POOL_LMAX", &
-+                          description="Largest angular momentum l of the reference RI pool, the "// &
-+                          "large set of Gaussian functions from which AUTO_RI selects the RI basis. "// &
-+                          "The default 5 gives the same pool, RI basis and results with every "// &
-+                          "libint build of CP2K. A larger value adds pool functions of larger l, "// &
-+                          "for example to check the convergence for basis sets with f or g "// &
-+                          "functions. -1 takes the largest l of the libint build; the results can "// &
-+                          "then differ between builds. CP2K stops when the pool needs a larger l "// &
-+                          "than libint provides.", &
-+                          default_i_val=5, usage="REFERENCE_POOL_LMAX 5")
++      CALL keyword_create(keyword, __LOCATION__, name="LMAX", &
++                          description="Largest angular momentum l of the Gaussian functions from "// &
++                          "which AUTO_RI selects the RI basis. The default 5 gives the same results "// &
++                          "with every libint build; a larger value adds RI functions of larger l. -1 "// &
++                          "takes the largest l of libint; the results can then differ between builds.", &
++                          default_i_val=5, usage="LMAX 5")
 +      CALL section_add_keyword(section, keyword)
 +      CALL keyword_release(keyword)
 +
@@ -166,7 +162,7 @@ index c236d8b59..c64a2e0bd 100644
  ! **************************************************************************************************
 diff --git a/tests/QS/regtest-gw-realspace-kp/22_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_1.inp b/tests/QS/regtest-gw-realspace-kp/22_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_1.inp
 new file mode 100644
-index 000000000..a9312c5a5
+index 000000000..28476c022
 --- /dev/null
 +++ b/tests/QS/regtest-gw-realspace-kp/22_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_1.inp
 @@ -0,0 +1,95 @@
@@ -237,7 +233,7 @@ index 000000000..a9312c5a5
 +        &RI_RS
 +          TIKHONOV 1.0E-8
 +          &AUTO_RI
-+            REFERENCE_POOL_LMAX 1
++            LMAX 1
 +            RI_AO_RATIO 3
 +          &END AUTO_RI
 +          &GRID_OPTIMIZATION
@@ -267,7 +263,7 @@ index 000000000..a9312c5a5
 +&END FORCE_EVAL
 diff --git a/tests/QS/regtest-gw-realspace-kp/23_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_libint.inp b/tests/QS/regtest-gw-realspace-kp/23_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_libint.inp
 new file mode 100644
-index 000000000..633a9d7af
+index 000000000..1c67ca808
 --- /dev/null
 +++ b/tests/QS/regtest-gw-realspace-kp/23_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_libint.inp
 @@ -0,0 +1,95 @@
@@ -338,7 +334,7 @@ index 000000000..633a9d7af
 +        &RI_RS
 +          TIKHONOV 1.0E-8
 +          &AUTO_RI
-+            REFERENCE_POOL_LMAX -1
++            LMAX -1
 +            RI_AO_RATIO 3
 +          &END AUTO_RI
 +          &GRID_OPTIMIZATION
@@ -367,21 +363,21 @@ index 000000000..633a9d7af
 +  &END SUBSYS
 +&END FORCE_EVAL
 diff --git a/tests/QS/regtest-gw-realspace-kp/TEST_FILES.toml b/tests/QS/regtest-gw-realspace-kp/TEST_FILES.toml
-index 550a55529..c9e9e8a5d 100644
+index 550a55529..52b5a4f8c 100644
 --- a/tests/QS/regtest-gw-realspace-kp/TEST_FILES.toml
 +++ b/tests/QS/regtest-gw-realspace-kp/TEST_FILES.toml
 @@ -69,4 +69,18 @@
    {matcher = "E_G0W0_metallic_band_minimum", tol = 1e-4, ref = 1.081},
    {matcher = "RIRS_GW_2D_Thomas_Fermi_wave_vector", tol = 1e-4, ref = 15.517931}
  ]
-+# Test 14 with the reference RI pool of AUTO_RI limited to l <= 1 (REFERENCE_POOL_LMAX): smaller pool, other RI basis.
++# Test 14 with the reference RI pool of AUTO_RI limited to l <= 1 (LMAX): smaller pool, other RI basis.
 +"22_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_1.inp"      = [
 +  {matcher = "Auto_RI_Pool_Size", tol = 1e-12, ref = 20},
 +  {matcher = "Auto_RI_Size", tol = 1e-12, ref = 8},
 +  {matcher = "E_G0W0_indirect_gap", tol = 1e-3, ref = 22.405},
 +  {matcher = "E_G0W0_direct_gap", tol = 1e-3, ref = 23.156}
 +]
-+# Test 14 with REFERENCE_POOL_LMAX -1 (largest l of libint): the pool of H needs only l <= 2, so test 14's values.
++# Test 14 with LMAX -1 (largest l of libint): the pool of H needs only l <= 2, so test 14's values.
 +"23_RIRS_G0W0_PBE_2D_AUTO_RI_H2_pool_lmax_libint.inp" = [
 +  {matcher = "Auto_RI_Pool_Size", tol = 1e-12, ref = 30},
 +  {matcher = "Auto_RI_Size", tol = 1e-12, ref = 8},

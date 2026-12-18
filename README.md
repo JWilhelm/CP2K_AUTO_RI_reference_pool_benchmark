@@ -35,7 +35,7 @@ CP2K of pull request cp2k/cp2k#7027 (all-electron GW, based on the current CP2K 
 
 ## Folders
 
-- `auto_ri_pool_fixed_max_l.patch`: the change of the pull request (keyword `AUTO_RI%REFERENCE_POOL_LMAX`, default 5; -1 = largest l of libint, the behaviour of the current CP2K master).
+- `auto_ri_pool_fixed_max_l.patch`: the change of the pull request (keyword `AUTO_RI%LMAX`, default 5; -1 = largest l of libint, the behaviour of the current CP2K master).
 - `zno_ae_11x11x11_g0w0_current_master/{nc,ot}/`: original input and outputs (nc = Noctua 2, ot = Otus).
 - `zno_ae_6x6x6_g0w0/{nc,ot}/zno_ae_k6_l{5,6,7}/`: inputs and outputs of the table.
 - `inputs/<case>/gw.inp`: all 292 inputs; names `gw100_NN_<molecule>`, crystal names, `p6775_<crystal>_<basis>_p<RI_AO_RATIO>`, `ae0067_<basis>_<crystal>`, `ae0080_ZnO_AE`, `ae0080_ZnSe_AE`.
