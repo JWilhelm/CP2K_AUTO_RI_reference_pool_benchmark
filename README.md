@@ -25,6 +25,8 @@ Pool screen (pool l ≤ 4, 5, 6, on Otus also 7; 1 SCF step, k-mesh `2x2x2`), 29
 - With the patch: identical pool in all 200.
 - Not the cause: the test for an indefinite Coulomb metric never fired (λ_min/λ_max ≥ −2.2·10⁻¹⁶, threshold −10⁻¹⁰).
 
+ZnSe all-electron `6x6x6`, pool l ≤ 5 / 6 / 7: 613 / 678 / 678 functions, G₀W₀ gap 2.383 eV in all three.
+
 To be added: ZnO `11x11x11` with the patch; G₀W₀ of the 13 GW100 molecules per l limit.
 
 ## How the runs were made
@@ -33,7 +35,7 @@ CP2K of pull request cp2k/cp2k#7027 (all-electron GW, based on the current CP2K 
 
 ## Folders
 
-- `auto_ri_pool_fixed_max_l.patch`: the change.
+- `auto_ri_pool_fixed_max_l.patch`: the change of the pull request (keyword `AUTO_RI%REFERENCE_POOL_LMAX`, default 5; -1 = largest l of libint, the behaviour of the current CP2K master).
 - `zno_ae_11x11x11_g0w0_current_master/{nc,ot}/`: original input and outputs (nc = Noctua 2, ot = Otus).
 - `zno_ae_6x6x6_g0w0/{nc,ot}/zno_ae_k6_l{5,6,7}/`: inputs and outputs of the table.
 - `inputs/<case>/gw.inp`: all 292 inputs; names `gw100_NN_<molecule>`, crystal names, `p6775_<crystal>_<basis>_p<RI_AO_RATIO>`, `ae0067_<basis>_<crystal>`, `ae0080_ZnO_AE`, `ae0080_ZnSe_AE`.
